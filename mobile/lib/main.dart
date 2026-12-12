@@ -1,121 +1,248 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const MyApp());
+void main() => runApp(const MaterialApp(home: HealthyDay()));
+
+class HealthyDay extends StatefulWidget {
+  const HealthyDay({super.key});
+
+  @override
+  State<HealthyDay> createState() => _HealthyDayState();
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class _HealthyDayState extends State<HealthyDay> {
+  final name = TextEditingController();
+  final day = TextEditingController();
+  final value = TextEditingController();
+  final address = TextEditingController(
+    text: Platform.isAndroid ? 'http://10.0.2.2:8000' : 'http://127.0.0.1:8000',
+  );
+  int? personId;
+  int? editingId;
+  String page = 'weight';
+  String error = '';
+  List<dynamic> weights = [];
+  List<dynamic> foods = [];
 
-  // This widget is the root of your application.
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
+  void dispose() {
+    name.dispose();
+    day.dispose();
+    value.dispose();
+    address.dispose();
+    super.dispose();
   }
-}
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+  Future<dynamic> request(
+    String path, {
+    String method = 'GET',
+    Object? data,
+  }) async {
+    final client = HttpClient();
+    try {
+      final uri = Uri.parse('${address.text}/backend$path');
+      final req = await client.openUrl(method, uri);
+      if (data != null) {
+        req.headers.contentType = ContentType.json;
+        req.write(jsonEncode(data));
+      }
+      final response = await req.close();
+      final body = await response.transform(utf8.decoder).join();
+      if (response.statusCode >= 400) throw Exception('입력 내용과 서버 상태를 확인하세요.');
+      return body.isEmpty ? null : jsonDecode(body);
+    } finally {
+      client.close();
+    }
+  }
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
+  Future<void> loadRecords() async {
+    final weightList = await request('/weight?person_id=$personId');
+    final foodList = await request('/food?person_id=$personId');
+    if (!mounted) return;
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      weights = weightList;
+      foods = foodList;
     });
   }
 
+  Future<void> runAction(Future<void> Function() action) async {
+    setState(() => error = '');
+    try {
+      await action();
+    } catch (e) {
+      if (mounted) setState(() => error = '요청 실패: $e');
+    }
+  }
+
+  Future<void> saveName() => runAction(() async {
+    final person = await request(
+      '/person',
+      method: 'POST',
+      data: {'name': name.text},
+    );
+    if (!mounted) return;
+    setState(() => personId = person['id']);
+    await loadRecords();
+  });
+
+  Future<void> saveRecord() => runAction(() async {
+    final data = <String, dynamic>{
+      'person_id': personId,
+      'recorded_on': day.text,
+    };
+    if (page == 'weight') {
+      data['kg'] = double.tryParse(value.text);
+    } else {
+      data['description'] = value.text;
+    }
+    await request(
+      '/$page${editingId == null ? '' : '/$editingId'}',
+      method: editingId == null ? 'POST' : 'PUT',
+      data: data,
+    );
+    editingId = null;
+    value.clear();
+    await loadRecords();
+  });
+
+  Future<void> deleteRecord(int id) => runAction(() async {
+    await request('/$page/$id', method: 'DELETE');
+    editingId = null;
+    value.clear();
+    await loadRecords();
+  });
+
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
+    final records = page == 'weight' ? weights : foods;
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+      appBar: AppBar(title: const Text('healthy-day')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text('로컬 실습용입니다. 이름은 로그인이 아닙니다.'),
+          if (error.isNotEmpty) Text(error),
+          if (personId == null) ...[
+            TextField(
+              controller: address,
+              decoration: const InputDecoration(labelText: 'API 주소'),
             ),
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(labelText: '이름'),
+            ),
+            ElevatedButton(onPressed: saveName, child: const Text('시작')),
+          ] else ...[
+            Text('${name.text} 님의 기록'),
+            TextButton(
+              onPressed: () => setState(() {
+                personId = null;
+                editingId = null;
+              }),
+              child: const Text('이름 변경'),
+            ),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () => setState(() {
+                    page = 'weight';
+                    editingId = null;
+                    value.clear();
+                  }),
+                  child: const Text('몸무게'),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    page = 'food';
+                    editingId = null;
+                    value.clear();
+                  }),
+                  child: const Text('음식'),
+                ),
+              ],
+            ),
+            TextField(
+              controller: day,
+              decoration: const InputDecoration(labelText: '날짜 (YYYY-MM-DD)'),
+            ),
+            TextField(
+              controller: value,
+              decoration: InputDecoration(
+                labelText: page == 'weight' ? '몸무게 (kg)' : '음식',
+              ),
+              keyboardType: page == 'weight'
+                  ? TextInputType.number
+                  : TextInputType.text,
+            ),
+            ElevatedButton(
+              onPressed: saveRecord,
+              child: Text(editingId == null ? '등록' : '수정 저장'),
+            ),
+            if (editingId != null)
+              TextButton(
+                onPressed: () => setState(() {
+                  editingId = null;
+                  value.clear();
+                }),
+                child: const Text('취소'),
+              ),
+            ...records.map(
+              (record) => ListTile(
+                title: Text(
+                  '${record['recorded_on']} — ${page == 'weight' ? '${record['kg']} kg' : record['description']}',
+                ),
+                trailing: Wrap(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() {
+                        editingId = record['id'];
+                        day.text = record['recorded_on'];
+                        value.text = page == 'weight'
+                            ? '${record['kg']}'
+                            : record['description'];
+                      }),
+                      child: const Text('수정'),
+                    ),
+                    TextButton(
+                      onPressed: () => deleteRecord(record['id']),
+                      child: const Text('삭제'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (page == 'weight' && weights.isNotEmpty) ...[
+              const Text('몸무게 변화 (입력 순서는 날짜순)'),
+              const SizedBox(height: 20),
+              SizedBox(
+                height: 220,
+                child: LineChart(
+                  LineChartData(
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: [
+                          for (var i = 0; i < weights.length; i++)
+                            FlSpot(
+                              i.toDouble(),
+                              (weights[i]['kg'] as num).toDouble(),
+                            ),
+                        ],
+                      ),
+                    ],
+                    titlesData: const FlTitlesData(
+                      bottomTitles: AxisTitles(),
+                      topTitles: AxisTitles(),
+                      rightTitles: AxisTitles(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+        ],
       ),
     );
   }

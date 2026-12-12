@@ -21,30 +21,26 @@ PART 4까지 만들 기본 샘플의 사용 흐름은 다음과 같습니다.
 3. 기록의 날짜와 입력 내용을 확인합니다.
 4. 그래프 라이브러리를 사용해 기록을 시각화합니다.
 
-몸무게와 음식 기록은 등록·조회·수정·삭제(CRUD)할 수 있도록 구현할 예정입니다. 웹과 앱은 같은 API와 데이터를 사용합니다. 이름 입력은 회원가입이나 로그인이 아닙니다. 기본 샘플은 로컬 학습용이므로 테스트 데이터만 사용하고 인터넷에 공개하지 않습니다. 이름과 기록의 연결, 날짜 입력 방식, 그래프에 표시할 데이터와 라이브러리는 설계할 때 정합니다.
+몸무게와 음식 기록은 등록·조회·수정·삭제(CRUD)할 수 있습니다. 웹과 앱은 같은 API와 데이터를 사용합니다. 이름 입력은 회원가입이나 로그인이 아닙니다. 기본 샘플은 로컬 학습용이므로 테스트 데이터만 사용하고 인터넷에 공개하지 않습니다. 같은 이름을 입력하면 같은 기록을 불러오고, 날짜는 직접 입력하며 몸무게 변화를 그래프로 표시합니다.
 
 책의 PART 1~5에서는 서비스를 직접 만들고 연결합니다. PART 5에서는 Docker를 이용한 로컬 배포를 별도로 실습합니다. PART 6에서는 AI 코딩 도구로 회원가입·로그인·로그아웃·회원탈퇴와 사용자별 기록 접근 제한을 추가하고 변경 사항을 검증할 예정입니다. 기존 이름과 기록을 계정에 연결하는 방법과 회원탈퇴 시 기록 처리 방식은 구현 전에 정합니다. AI 모델이나 채팅 기능을 서비스에 구현하는 프로젝트는 아닙니다.
 
 ## 현재 구현 상태
 
-프로젝트는 초기 개발 단계입니다.
-
-- Backend: `GET /`와 PostgreSQL 접속을 확인하는 `GET /db-check`가 작성되어 있습니다.
-- Frontend: React/Vite 초기 화면입니다.
-- Mobile: Flutter 초기 프로젝트입니다.
-- 이름 저장, 날짜별 몸무게·음식 CRUD, 그래프, 웹·앱의 API 연결, 환경변수 설정은 아직 구현되지 않았습니다. Docker 배포와 인증 기능도 각각 별도 실습으로 준비할 예정입니다.
-
-아래 실행 방법은 **현재 작성된 초기 프로젝트**를 확인하기 위한 것입니다. 전체 서비스의 실행 및 Windows 11 신규 환경 재현 검증은 완료 후 갱신합니다.
+- 이름 저장과 이름별 몸무게·음식 기록의 등록·조회·수정·삭제 API를 구현했습니다. 같은 이름을 다시 입력하면 같은 기록을 불러옵니다. 이는 인증이나 접근 제한이 아닙니다.
+- 웹과 Flutter 네이티브 앱에 날짜별 기록 화면과 몸무게 변화 그래프를 구현했습니다. 기록 날짜는 직접 입력합니다. 그래프는 날짜순 몸무게를 표시하며, 음식은 목록으로 확인합니다.
+- 백엔드 API는 임시 SQLite와 Docker의 PostgreSQL 17.12에서 검증했습니다. macOS의 브라우저에서 이름·몸무게·음식 저장과 그래프 표시를 확인했습니다. Windows 11과 모바일 기기에서의 전체 연결은 아직 검증하지 않았습니다.
+- Docker 배포와 회원가입·로그인·로그아웃·회원탈퇴는 별도 실습으로 준비할 예정입니다.
 
 ## 기술 구성
 
 | 영역 | 기술 및 역할 |
 | --- | --- |
 | 기준 환경 | Windows 11, PowerShell |
-| 데이터베이스 | PostgreSQL 직접 설치 및 Windows 서비스로 실행 |
+| 데이터베이스 | PostgreSQL 17, Windows 직접 설치 또는 로컬 개발용 Docker |
 | API | Python 3.13, uv, FastAPI |
-| 웹 | Node.js 24.14.0 기준, React, Vite, TypeScript |
-| 앱 | Flutter, Dart |
+| 웹 | Node.js 24.14.0 기준, React, Vite, TypeScript, 그래프: Recharts 3.11.3 |
+| 앱 | Flutter, Dart, 그래프: fl_chart 1.3.2 |
 | 배포 실습 | Docker Desktop / Compose, PART 5에서 별도 도입 예정 |
 
 현재 웹은 TypeScript로 생성되어 있으며 책의 기준 문서는 JavaScript/React를 제시합니다. 최종 예제와 설명은 개발 과정에서 일치시킬 예정입니다. 패키지 요구사항과 잠금 파일은 각 프로젝트에서 확인할 수 있으며, 최종 검증 버전은 확정 후 기록합니다.
@@ -65,7 +61,7 @@ book_sample/
 
 ### 1. 준비
 
-Windows 11에 Git, Python 3.13, uv, Node.js, PostgreSQL, Flutter SDK를 각각 설치합니다. PostgreSQL 서비스가 실행 중인지 확인하고, Flutter는 `flutter doctor`로 개발환경을 점검합니다. PART 1~4의 개발환경에는 Docker가 필요하지 않습니다.
+Windows 11에 Git, Python 3.13, uv, Node.js, Flutter SDK를 설치합니다. DB는 PostgreSQL을 직접 설치하거나 아래의 로컬 개발용 Docker 컨테이너를 사용할 수 있습니다. Flutter는 `flutter doctor`로 개발환경을 점검합니다. 책의 PART 1~4는 직접 설치를 기준으로 하며, 아래 Docker 구성은 현재 개발과 검증을 위한 선택 사항입니다.
 
 ```powershell
 git --version
@@ -73,7 +69,6 @@ python --version
 uv --version
 node --version
 npm --version
-psql --version
 flutter doctor
 ```
 
@@ -84,19 +79,28 @@ cd book_sample
 
 ### 2. PostgreSQL 준비
 
-현재 백엔드 코드는 로컬 `postgres` 데이터베이스의 `book_sample` 스키마와 `test` 계정에 접속하도록 작성되어 있습니다. PostgreSQL 관리자 계정으로 `postgres` 데이터베이스에 접속한 뒤 다음 SQL을 실행합니다.
+현재 개발 환경에서는 PostgreSQL 17을 Docker 컨테이너 `healthy-day-postgres`로 실행합니다. 데이터베이스는 `postgres`, 스키마는 `book-scheme`, 실습 계정과 비밀번호는 `book` / `test`입니다. 하이픈이 있는 스키마 이름은 SQL에서 `"book-scheme"`처럼 큰따옴표로 감쌉니다.
 
-```sql
-CREATE SCHEMA IF NOT EXISTS book_sample;
-CREATE ROLE test LOGIN PASSWORD 'test';
-GRANT CONNECT ON DATABASE postgres TO test;
-GRANT USAGE, CREATE ON SCHEMA book_sample TO test;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA book_sample TO test;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA book_sample TO test;
-ALTER ROLE test SET search_path = book_sample;
+새 환경에서 처음 한 번만 Docker Desktop을 실행한 뒤 PowerShell에서 다음을 실행합니다. 이미 같은 컨테이너가 있다면 다시 생성하지 말고 `docker start healthy-day-postgres`로 시작합니다.
+
+```powershell
+docker pull postgres:17
+docker run -d --name healthy-day-postgres --restart unless-stopped -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=qweasd123 -p 127.0.0.1:5432:5432 -v healthy-day-postgres-data:/var/lib/postgresql/data postgres:17
+docker exec -it healthy-day-postgres psql -U postgres -d postgres
 ```
 
-이미 `test` 역할이 있다면 `CREATE ROLE`은 다시 실행하지 말고 해당 계정의 접속 정보를 확인하세요. `test`/`test`는 현재 코드에 들어 있는 로컬 실습용 설정입니다. 환경변수 전환은 구현 예정입니다.
+PostgreSQL이 아직 시작 중이라면 잠시 후 `psql` 명령을 다시 실행합니다. 접속한 SQL 화면에서 아래를 실행하고 `\q`로 나갑니다.
+
+```sql
+CREATE ROLE book LOGIN PASSWORD 'test';
+CREATE SCHEMA "book-scheme" AUTHORIZATION book;
+ALTER ROLE book IN DATABASE postgres SET search_path TO "book-scheme";
+GRANT CONNECT ON DATABASE postgres TO book;
+```
+
+이 SQL은 새 컨테이너를 준비할 때 한 번만 실행합니다. 관리자 계정은 `postgres` / `qweasd123`입니다. 위 비밀번호는 로컬 테스트 전용입니다. DB 포트는 이 컴퓨터의 `127.0.0.1`에만 열리며, 데이터는 Docker 볼륨 `healthy-day-postgres-data`에 보관됩니다. 컨테이너를 중지하려면 `docker stop healthy-day-postgres`를 사용합니다.
+
+책의 기준 환경처럼 Windows에 PostgreSQL을 직접 설치하는 경우에도 같은 데이터베이스, 계정, 스키마 및 `search_path`를 준비하면 아래 API 설정을 사용할 수 있습니다. 직접 설치한 DB와 Docker DB를 동시에 사용한다면 포트가 충돌하지 않도록 구분하세요.
 
 ### 3. API 실행
 
@@ -105,14 +109,15 @@ ALTER ROLE test SET search_path = book_sample;
 ```powershell
 cd backend
 uv sync
-uv run --with sqlalchemy --with 'psycopg[binary]' uvicorn main:app --reload
+Copy-Item .env.example .env
+uv run --env-file .env python create_tables.py
+uv run --env-file .env uvicorn main:app --reload
 ```
 
-현재 `main.py`가 사용하는 SQLAlchemy와 psycopg는 `pyproject.toml`에 아직 선언되어 있지 않아 위 명령에서 임시로 추가합니다. 의존성 선언이 정리되면 실행 방법도 갱신합니다.
+`.env`에는 로컬 DB 접속 주소가 들어 있으며 Git에 포함되지 않습니다. 접속 정보가 다르면 이 파일을 수정하세요. `book` 계정의 기본 스키마가 `book-scheme`으로 설정되어야 합니다. `create_tables.py`는 없는 테이블만 생성하며, 기존 테이블 구조를 변경하지는 않습니다.
 
-- [API 응답](http://127.0.0.1:8000/): Hello World
+- [API 응답](http://127.0.0.1:8000/): 서버 확인
 - [API 문서](http://127.0.0.1:8000/docs): Swagger에서 요청 확인
-- [DB 연결 확인](http://127.0.0.1:8000/db-check): 데이터베이스와 스키마 확인
 
 DB 확인이 실패하면 PostgreSQL 서비스, 포트 `5432`, 계정과 스키마를 확인하세요.
 
@@ -126,7 +131,18 @@ npm install
 npm run dev
 ```
 
-터미널에 표시된 주소(기본 `http://localhost:5173`)에서 초기 화면을 확인합니다. `npm run build`로 빌드하고 `npm run lint`로 코드 검사를 실행할 수 있습니다.
+기본 API 주소는 `http://127.0.0.1:8000/backend`입니다. 8000번 포트를 다른 프로그램이 사용한다면 API와 웹을 각각 아래처럼 실행할 수 있습니다.
+
+```powershell
+# backend 폴더에서
+uv run --env-file .env uvicorn main:app --reload --port 18080
+
+# 다른 터미널의 frontend 폴더에서
+$env:VITE_API_URL = "http://127.0.0.1:18080/backend"
+npm run dev
+```
+
+터미널에 표시된 주소(기본 `http://localhost:5173`)에서 이름을 입력한 뒤 몸무게와 음식 기록을 관리합니다. 화면 내 링크로 이동해야 입력한 이름이 유지됩니다. 새로고침하면 이름을 다시 입력합니다. `npm run build`로 빌드하고 `npm run lint`로 코드 검사를 실행할 수 있습니다.
 
 ### 5. 앱 실행
 
@@ -139,13 +155,22 @@ flutter devices
 flutter run
 ```
 
-특정 기기에서 실행하려면 `flutter run -d <기기 ID>`를 사용합니다. 실행 중 `r`은 hot reload, `R`은 hot restart, `q`는 종료입니다.
+이 앱은 Dart의 `dart:io`를 사용하므로 Flutter 웹이 아닌 네이티브 기기에서 실행합니다. 특정 기기에서 실행하려면 `flutter run -d <기기 ID>`를 사용합니다. 실행 중 `r`은 hot reload, `R`은 hot restart, `q`는 종료입니다.
 
-## 앞으로 확인할 흐름
+앱의 API 주소 기본값은 Android 에뮬레이터에서 `http://10.0.2.2:8000`, 그 외 네이티브 환경에서는 `http://127.0.0.1:8000`입니다. Android 에뮬레이터나 별도 기기에서 접근하려면 API 서버를 `uv run --env-file .env uvicorn main:app --reload --host 0.0.0.0`으로 실행하고, 실기기는 같은 로컬 네트워크의 PC 주소를 앱에 입력합니다. 이 설정은 로컬 테스트 환경에서만 사용하세요. 기기별 네트워크와 방화벽 설정에 따라 추가 설정이 필요할 수 있습니다.
 
-기본 샘플이 완성되면 PostgreSQL → FastAPI → React/Flutter 순으로 실행하고, 이름 저장과 날짜별 기록 및 그래프를 확인하고, 웹에서 등록한 테스트 기록이 앱에 보이는지, 앱에서 수정한 기록이 웹에 반영되는지 확인합니다. API 주소, 환경변수, 실행 순서와 정확한 버전은 구현 및 Windows 11 검증 후 보완합니다.
+## API와 데이터 흐름
 
-계획 중인 API 기본 경로는 `/backend/weight`, `/backend/food`이며 웹 화면 경로는 각각 `/frontend/weight`, `/frontend/food`입니다. 이름 저장용 API 경로는 아직 정해지지 않았습니다. 이 경로들은 구현 예정이며 현재 동작하지 않습니다. 상세 경로와 요청·응답 형식은 구현 후 문서화합니다. PART 5의 Docker 실습 DB는 직접 설치한 개발 DB와 분리하며, PART 6의 인증 확장 샘플은 기본 샘플과 변경 이력을 구분할 예정입니다.
+`POST /backend/person`에 `{"name": "하루"}`를 보내면 저장된 이름과 `id`를 반환합니다. 같은 이름은 기존 ID를 반환합니다. 이후 기록의 `person_id`로 이 이름을 연결합니다. 이름만 알면 기록에 접근할 수 있으므로 테스트 데이터만 사용하세요.
+
+- 몸무게: `/backend/weight`, 음식: `/backend/food`
+- 목록 `GET`에는 `?person_id=1`을 붙이고, 등록은 `POST`를 사용합니다.
+- 단건 `GET`, 전체 수정 `PUT`, 삭제 `DELETE`는 각각 `/{id}`를 붙입니다.
+- 몸무게 입력 예: `{"person_id": 1, "recorded_on": "2026-12-12", "kg": 70.5}`
+- 음식 입력 예: `{"person_id": 1, "recorded_on": "2026-12-12", "description": "밥"}`
+- 잘못된 입력은 422, 존재하지 않는 이름이나 기록은 404를 반환합니다. 상세 명세는 실행 중인 API의 `/docs`에서 확인합니다.
+
+그래프에는 간단한 선 그래프를 제공하는 Recharts와 fl_chart를 사용했습니다. 그래프 외의 UI와 HTTP 호출은 플랫폼 기본 기능으로 구성했습니다. PART 5의 Docker 배포 실습 DB는 현재 개발 DB와 분리하며, PART 6의 인증 확장 샘플은 기본 샘플과 변경 이력을 구분할 예정입니다.
 
 ## 작업지시서와 프롬프트
 
