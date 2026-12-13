@@ -5,7 +5,7 @@ import './App.css'
 type Person = { id: number; name: string }
 type Weight = { id: number; person_id: number; recorded_on: string; kg: number }
 type Food = { id: number; person_id: number; recorded_on: string; description: string }
-const api = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/backend'
+const api = 'http://127.0.0.1:18080/backend'
 
 async function request(path: string, options?: RequestInit) {
   const response = await fetch(api + path, options)

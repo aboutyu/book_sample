@@ -50,6 +50,7 @@ PART 4까지 만들 기본 샘플의 사용 흐름은 다음과 같습니다.
 ```text
 book_sample/
 ├── backend/       # Python / FastAPI
+│   └── models/    # 이름·몸무게·음식 모델
 ├── frontend/      # React / Vite
 ├── mobile/        # Flutter
 ├── prompt/        # 작업지시서와 프롬프트를 둘 폴더
@@ -109,15 +110,14 @@ GRANT CONNECT ON DATABASE postgres TO book;
 ```powershell
 cd backend
 uv sync
-Copy-Item .env.example .env
-uv run --env-file .env python create_tables.py
-uv run --env-file .env uvicorn main:app --reload
+uv run python create_tables.py
+uv run uvicorn main:app --reload --port 18080
 ```
 
-`.env`에는 로컬 DB 접속 주소가 들어 있으며 Git에 포함되지 않습니다. 접속 정보가 다르면 이 파일을 수정하세요. `book` 계정의 기본 스키마가 `book-scheme`으로 설정되어야 합니다. `create_tables.py`는 없는 테이블만 생성하며, 기존 테이블 구조를 변경하지는 않습니다.
+DB 접속 주소는 로컬 실습용으로 `backend/main.py`의 `DATABASE_URL`에 직접 적혀 있습니다. 접속 정보가 다르면 이 값을 수정하세요. 이 설정은 실제 서비스에 사용하지 않습니다. `book` 계정의 기본 스키마가 `book-scheme`으로 설정되어야 합니다. `create_tables.py`는 없는 테이블만 생성하며, 기존 테이블 구조를 변경하지는 않습니다.
 
-- [API 응답](http://127.0.0.1:8000/): 서버 확인
-- [API 문서](http://127.0.0.1:8000/docs): Swagger에서 요청 확인
+- [API 응답](http://127.0.0.1:18080/): 서버 확인
+- [API 문서](http://127.0.0.1:18080/docs): Swagger에서 요청 확인
 
 DB 확인이 실패하면 PostgreSQL 서비스, 포트 `5432`, 계정과 스키마를 확인하세요.
 
@@ -131,16 +131,7 @@ npm install
 npm run dev
 ```
 
-기본 API 주소는 `http://127.0.0.1:8000/backend`입니다. 8000번 포트를 다른 프로그램이 사용한다면 API와 웹을 각각 아래처럼 실행할 수 있습니다.
-
-```powershell
-# backend 폴더에서
-uv run --env-file .env uvicorn main:app --reload --port 18080
-
-# 다른 터미널의 frontend 폴더에서
-$env:VITE_API_URL = "http://127.0.0.1:18080/backend"
-npm run dev
-```
+웹의 API 주소는 `frontend/src/App.tsx`에 `http://127.0.0.1:18080/backend`로 직접 적혀 있습니다. API 포트를 바꾸면 이 주소도 함께 수정하세요.
 
 터미널에 표시된 주소(기본 `http://localhost:5173`)에서 이름을 입력한 뒤 몸무게와 음식 기록을 관리합니다. 화면 내 링크로 이동해야 입력한 이름이 유지됩니다. 새로고침하면 이름을 다시 입력합니다. `npm run build`로 빌드하고 `npm run lint`로 코드 검사를 실행할 수 있습니다.
 
@@ -157,7 +148,9 @@ flutter run
 
 이 앱은 Dart의 `dart:io`를 사용하므로 Flutter 웹이 아닌 네이티브 기기에서 실행합니다. 특정 기기에서 실행하려면 `flutter run -d <기기 ID>`를 사용합니다. 실행 중 `r`은 hot reload, `R`은 hot restart, `q`는 종료입니다.
 
-앱의 API 주소 기본값은 Android 에뮬레이터에서 `http://10.0.2.2:8000`, 그 외 네이티브 환경에서는 `http://127.0.0.1:8000`입니다. Android 에뮬레이터나 별도 기기에서 접근하려면 API 서버를 `uv run --env-file .env uvicorn main:app --reload --host 0.0.0.0`으로 실행하고, 실기기는 같은 로컬 네트워크의 PC 주소를 앱에 입력합니다. 이 설정은 로컬 테스트 환경에서만 사용하세요. 기기별 네트워크와 방화벽 설정에 따라 추가 설정이 필요할 수 있습니다.
+앱의 API 주소 기본값은 Android 에뮬레이터에서 `http://10.0.2.2:18080`, 그 외 네이티브 환경에서는 `http://127.0.0.1:18080`입니다. Android 에뮬레이터나 별도 기기에서 접근하려면 API 서버를 `uv run uvicorn main:app --reload --host 0.0.0.0 --port 18080`으로 실행하고, 실기기는 같은 로컬 네트워크의 PC 주소를 앱에 입력합니다. 이 설정은 로컬 테스트 환경에서만 사용하세요. 기기별 네트워크와 방화벽 설정에 따라 추가 설정이 필요할 수 있습니다.
+
+`backend/models/`에는 데이터베이스 테이블과 API 입력·출력 모델을 이름(`person.py`), 몸무게(`weight.py`), 음식(`food.py`)별로 나누어 둡니다. `base.py`는 테이블 모델이 함께 사용하는 기본 클래스입니다.
 
 ## API와 데이터 흐름
 
@@ -171,6 +164,10 @@ flutter run
 - 잘못된 입력은 422, 존재하지 않는 이름이나 기록은 404를 반환합니다. 상세 명세는 실행 중인 API의 `/docs`에서 확인합니다.
 
 그래프에는 간단한 선 그래프를 제공하는 Recharts와 fl_chart를 사용했습니다. 그래프 외의 UI와 HTTP 호출은 플랫폼 기본 기능으로 구성했습니다. PART 5의 Docker 배포 실습 DB는 현재 개발 DB와 분리하며, PART 6의 인증 확장 샘플은 기본 샘플과 변경 이력을 구분할 예정입니다.
+
+## 폴더별 안내
+
+[백엔드](backend/README.md), [모델](backend/models/README.md), [웹](frontend/README.md), [앱](mobile/README.md), [프롬프트](prompt/README.md)의 역할과 사용 방법은 각 폴더의 README를 참고하세요.
 
 ## 작업지시서와 프롬프트
 

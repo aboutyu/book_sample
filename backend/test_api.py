@@ -1,19 +1,31 @@
-import os
 import tempfile
 import unittest
 
-folder = tempfile.TemporaryDirectory()
-os.environ["DATABASE_URL"] = f"sqlite:///{folder.name}/test.db"
-
 from fastapi.testclient import TestClient
-from main import Base, app, engine
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from main import Base, app, get_db
 
+folder = tempfile.TemporaryDirectory()
+engine = create_engine(f"sqlite:///{folder.name}/test.db")
+TestSession = sessionmaker(bind=engine)
+
+
+# 테스트용 데이터베이스 세션
+
+def get_test_db():
+    with TestSession() as db:
+        yield db
+
+
+app.dependency_overrides[get_db] = get_test_db
 Base.metadata.create_all(engine)
 client = TestClient(app)
 
 
 class ApiTest(unittest.TestCase):
     def test_record_flow(self):
+        # 이름 저장과 몸무게·음식 기록 검증
         person = client.post('/backend/person', json={'name': '하루'}).json()
         self.assertEqual(person, client.post('/backend/person', json={'name': ' 하루 '}).json())
         other = client.post('/backend/person', json={'name': '다른 이름'}).json()

@@ -18,7 +18,7 @@ class _HealthyDayState extends State<HealthyDay> {
   final day = TextEditingController();
   final value = TextEditingController();
   final address = TextEditingController(
-    text: Platform.isAndroid ? 'http://10.0.2.2:8000' : 'http://127.0.0.1:8000',
+    text: Platform.isAndroid ? 'http://10.0.2.2:18080' : 'http://127.0.0.1:18080',
   );
   int? personId;
   int? editingId;
